@@ -1,4 +1,5 @@
 # ubs-core
+[English](./README_EN.md) | 简体中文
 
 #### UBS Core 介绍
 UBS Core: The UnifiedBus Service Core, 灵衢系统高阶服务，提供超节点内存、IO、通信、虚拟化基础服务，支持Scale-Up编程模式，使能云大数存、AI训推性能提升
