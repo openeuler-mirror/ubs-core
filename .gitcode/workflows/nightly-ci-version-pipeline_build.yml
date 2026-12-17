@@ -1,0 +1,177 @@
+name: Nightly-CI-Version-Pipeline-Build-New
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "业务代码构建分支，如 master"
+        required: false
+        default: 'master'
+        type: string
+
+      container_image:
+        description: '容器镜像，例：swr.cn-north-4.myhuaweicloud.com/openeuler/openeuler:24.03'
+        required: false
+        default: 'swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:v4'
+        type: string
+
+      use_local_depend:
+        description: "构建依赖,默认是true，否则需要填写具体的repo链接"
+        required: false
+        default: "true"
+        type: string
+
+  schedule:
+    - cron: '10 4,16 * * *'
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  enable: true
+  max: 2
+  exceed-action: QUEUE
+
+stages:
+  Build:
+    name: Build
+    jobs:
+      # ---------- 0. 统一时间戳，下发给所有子 workflow ----------
+      Prepare:
+        name: Prepare
+        runs-on: [self-hosted, openeuler, arm, cpu=8] # fromJSON不适用于runs-on. 无法整体参数化
+        outputs:
+          run_tag: ${{ steps.ts.outputs.run_tag }}
+          container_image: ${{ steps.ts.outputs.container_image }}
+          branch: ${{ steps.ts.outputs.branch }}
+          use_local_depend: ${{ steps.ts.outputs.use_local_depend }}
+        steps:
+          - name: Generate run tag
+            id: ts
+            shell: bash
+            run: |
+              TS=$(date -u +'%Y%m%d%H%M%S')
+              TAG="${TS}"
+              echo "run_tag=$TAG" >> "$ATOMGIT_OUTPUT"
+              echo "container_image=${{ inputs.container_image || vars.DEFAULT_CONTAINER_IMAGE }}" >> "$ATOMGIT_OUTPUT"
+              echo "branch=${{ inputs.branch || vars.DEFAULT_BRANCH }}" >> "$ATOMGIT_OUTPUT"
+              echo "use_local_depend=${{ inputs.use_local_depend || vars.DEFAULT_LOCAL_DEPEND }}" >> "$ATOMGIT_OUTPUT"
+    
+      Build_ham_aarch64:
+        name: Build_ham_aarch64
+        needs: [Prepare]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ham.git"
+          branch: ${{ needs.Prepare.outputs.branch }}
+          container_image: ${{ needs.Prepare.outputs.container_image }} # with不支持env,vars传递变量
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ham"
+          build_arch: arm
+          cpu_num: 8
+        secrets: inherit 
+        
+      Build_ubs-atomic_aarch64:
+        name: Build_ubs-atomic_aarch64
+        needs: [Prepare]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ubs-atomic.git"
+          branch: ${{ needs.Prepare.outputs.branch }}
+          container_image: ${{ needs.Prepare.outputs.container_image }}
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ubs-atomic"
+          build_arch: arm
+          cpu_num: 16
+        secrets: inherit 
+        
+      Build_ubturbo_aarch64:
+        name: Build_ubturbo_aarch64
+        needs: [Prepare]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ubturbo.git"
+          branch: ${{ needs.Prepare.outputs.branch }}
+          container_image: ${{ needs.Prepare.outputs.container_image }}
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ubturbo"
+          build_arch: arm
+          cpu_num: 8
+        secrets: inherit
+
+      Build_ubs-mem_aarch64:
+        name: Build_ubs-mem_aarch64
+        needs: [Prepare,Build_ubs-comm_aarch64]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ubs-mem.git"
+          branch: ${{ needs.Prepare.outputs.branch }}
+          container_image: ${{ needs.Prepare.outputs.container_image }}
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ubs-mem"
+          depends_on: "ubs-comm-devel,ubs-comm-lib"
+          use_local_depend: ${{ needs.Prepare.outputs.use_local_depend }}
+          build_arch: arm
+          cpu_num: 16
+        secrets: inherit 
+
+      Build_ubs-virt_aarch64:
+        name: Build_ubs-virt_aarch64
+        needs: [Prepare]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ubs-virt.git"
+          branch: ${{ needs.Prepare.outputs.branch }}
+          container_image: ${{ needs.Prepare.outputs.container_image }}
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ubs-virt"
+          build_arch: arm
+          cpu_num: 16
+        secrets: inherit 
+        
+      Build_ubs-engine_aarch64:
+        name: Build_ubs-engine_aarch64
+        needs: [Prepare,Build_ubs-comm_aarch64]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ubs-engine.git"
+          branch: ${{ needs.Prepare.outputs.branch }}
+          container_image: ${{ needs.Prepare.outputs.container_image }}
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ubs-engine"
+          depends_on: "ubs-comm-devel,ubs-comm-lib"
+          use_local_depend: ${{ needs.Prepare.outputs.use_local_depend }}
+          build_arch: arm
+          cpu_num: 32
+        secrets: inherit
+
+      Build_ubs-io_aarch64:
+        name: Build_ubs-io_aarch64
+        needs: [Prepare,Build_ubs-comm_aarch64]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ubs-io.git"
+          branch: "develop"     # 特殊，不使用master分支
+          container_image: ${{ needs.Prepare.outputs.container_image }}
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ubs-io"
+          depends_on: "ubs-comm-devel,ubs-comm-lib"
+          use_local_depend: ${{ needs.Prepare.outputs.use_local_depend }}
+          build_arch: arm
+          cpu_num: 32
+        secrets: inherit
+
+      Build_ubs-comm_aarch64:
+        name: Build_ubs-comm_aarch64
+        needs: [Prepare]
+        uses: ./.gitcode/workflows/build-generic.yml
+        with:
+          repo: "https://gitcode.com/openeuler/ubs-comm.git"
+          branch: ${{ needs.Prepare.outputs.branch }}
+          container_image: ${{ needs.Prepare.outputs.container_image }}
+          run_tag: ${{ needs.Prepare.outputs.run_tag }}
+          project_name: "ubs-comm"
+          use_local_depend: ${{ needs.Prepare.outputs.use_local_depend }}
+          build_arch: arm
+          cpu_num: 32
+        secrets: inherit

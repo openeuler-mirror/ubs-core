@@ -1,0 +1,135 @@
+###############################################################################
+# 通用编译yml
+###############################################################################
+
+name: build-generic
+
+on:
+  workflow_call:
+    inputs:
+      repo: {description: "仓库全名", required: true, type: string}
+      branch: {description: "代码构建分支", required: true, type: string}
+
+      run_tag:
+        description: "构建时间戳"
+        required: true
+        type: string
+
+      build_arch:
+        description: "资源架构"
+        required: false
+        default: 'arm'
+        type: string
+    
+      cpu_num:
+        description: "需要的cpu核数"
+        required: false
+        default: '8'
+        type: string
+
+      container_image:
+        description: '容器镜像，例：swr.cn-north-4.myhuaweicloud.com/openeuler/openeuler:24.03'
+        required: false
+        default: 'swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:v4'
+        type: string
+
+      project_name:
+        description: '工程名称，比如： ubs-comm'
+        required: true
+        type: string
+
+      depends_on: { required: false, type: string, default: '' }
+      use_local_depend: { required: false, type: string, default: "true" }
+
+env:
+  BUILD_MODE: "dailybuild"
+
+jobs:
+  build:
+    name: build
+    runs-on: [self-hosted, openeuler, "${{ inputs.build_arch }}", "cpu=${{ inputs.cpu_num }}"] 
+    container:
+      image: ${{ inputs.container_image }}
+    timeout-minutes: 30
+
+    steps:
+      - name: checkout_ubs-core
+        uses: checkout
+
+      - name: checkout_ubs-specific-repo
+        uses: checkout
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.branch }}
+          path: ${{ inputs.project_name }}
+
+      - name: download_local_artifacts
+        if: ${{ inputs.depends_on != '' && inputs.use_local_depend == 'true' }}
+        uses: download-artifact
+        with:
+          path: platform/
+
+      - name: Install_depend_rpms
+        shell: bash
+        env:
+          DEPENDS_ON: ${{ inputs.depends_on }}
+          USE_LOCAL_DEPS: ${{ inputs.use_local_depend }}
+        run: |
+          set -euo pipefail
+
+          rpms=()
+
+          echo "DEPENDS_ON rpms : ${DEPENDS_ON}"
+
+          if [ -n "${DEPENDS_ON}" ] && [ "${USE_LOCAL_DEPS}" == "true" ]; then
+              ls -la platform/
+
+              if [ ! -d "platform" ]; then
+                  echo "ERROR: platform/ directory not found" >&2
+                  exit 1
+              fi
+              IFS=',' read -r -a deps <<< "$DEPENDS_ON"
+              for dep in "${deps[@]}"; do
+                  [ -n "$dep" ] || continue
+                  mapfile -t found < <(find platform -maxdepth 2 -type f -name "${dep}-*.rpm" 2>/dev/null)
+                  if [ "${#found[@]}" -eq 0 ]; then
+                      echo "ERROR: rpm for dependency '${dep}' not found under platform/" >&2
+                      ls -la platform/ >&2
+                      exit 1
+                  fi
+                  rpms+=("${found[@]}")
+              done
+          fi
+
+          if [ "${#rpms[@]}" -gt 0 ]; then
+              echo "Installing ${#rpms[@]} rpm(s):"
+              printf '  %s\n' "${rpms[@]}"
+              dnf install -y "${rpms[@]}"
+          else
+            echo "${{ inputs.project_name }} no dependency rpms installed"
+          fi
+
+      - name: Build_src
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BUILD_ROOT="$PWD"/${{ inputs.project_name }}
+          bash ./.gitcode/scripts/build.sh "$BUILD_ROOT" "${{ inputs.project_name }}" "${{ inputs.use_local_depend }}"
+
+      - name: Upload_artifacts_obs
+        uses: obs-upload
+        with:
+          endpoint: "https://obs.cn-north-4.myhuaweicloud.com"
+          bucket: "ascend-triton-open"
+          access-key: "${{ secrets.OBS_AK }}"
+          secret-key: "${{ secrets.OBS_SK }}"
+          artifact-path: "${{ inputs.project_name }}/output/*.rpm"
+          object-prefix: "ubscore_openeuler/${{ inputs.run_tag }}/"
+      
+      - name: Upload_artifact_action
+        uses: upload-artifact
+        with:
+          name: "${{ inputs.project_name }}"
+          path: "${{ inputs.project_name }}/output/"
+          retention-days: 3
