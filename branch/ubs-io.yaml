@@ -11,6 +11,10 @@ branches:
     type: protected
     create_from: master
 
+  - name: release/1.5
+    description: ubs-io 1.5 release branch
+    type: protected
+
   - name: develop_memStore
     description: memStore for HuaTai release branch
     type: protected
