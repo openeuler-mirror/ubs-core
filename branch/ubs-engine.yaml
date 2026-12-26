@@ -16,5 +16,5 @@ branches:
    create_from: master
  - name: br_release_20261230_kylin 
    type: protected
-   create_from: 1.0.18
+   create_from: tag/1.0.18
 type: public
