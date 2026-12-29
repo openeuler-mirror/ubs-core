@@ -53,7 +53,7 @@ stages:
               - repository: https://gitcode.com/openeuler/ubturbo.git
                 ref: master
               - repository: https://gitcode.com/openeuler/ubs-io.git
-                ref: master
+                ref: develop
               - repository: https://gitcode.com/openeuler/ubs-mem.git
                 ref: master
               - repository: https://gitcode.com/openeuler/ubs-virt.git
