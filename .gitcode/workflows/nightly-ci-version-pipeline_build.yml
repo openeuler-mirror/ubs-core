@@ -36,6 +36,56 @@ stages:
   Build:
     name: Build
     jobs:
+      metrics-scan:
+        runs-on: [self-hosted, openeuler, arm, cpu=8]
+        strategy:
+          fail-fast: false
+          matrix:
+            include: # 目标仓清单：repository 填完整 .git URL，ref 填分支名
+              - repository: https://gitcode.com/Ascend/memfabric_hybrid.git
+                ref: master
+              - repository: https://gitcode.com/Ascend/memcache.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/ubs-engine.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/ubs-comm.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/ubturbo.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/ubs-io.git
+                ref: develop
+              - repository: https://gitcode.com/openeuler/ubs-mem.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/ubs-virt.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/ubs-atomic.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/ham.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/cinderx.git
+                ref: master
+              - repository: https://gitcode.com/boostkit/pandas.git
+                ref: master
+              - repository: https://gitcode.com/boostkit/numpy.git
+                ref: master
+              - repository: https://gitcode.com/openeuler/OmniStateStore.git
+                ref: master
+              - repository: https://gitcode.com/Ascend/AscendNPU-IR.git
+                ref: master
+              - repository: https://gitcode.com/Ascend/Triton-distributed-ascend.git
+                ref: master
+              - repository: https://gitcode.com/Ascend/libdevice.git
+                ref: master
+        steps:
+          - name: checkout-target
+            uses: checkout
+            with:
+              repository: ${{ matrix.repository }}
+              ref: ${{ matrix.ref }}
+
+          - name: code-metrics-scan
+            uses: openlibing/code-metrics-action@v1.1.0
+
       # ---------- 0. 统一时间戳，下发给所有子 workflow ----------
       Prepare:
         name: Prepare
