@@ -319,7 +319,7 @@ stages:
             if: ${{ always() }}
             uses: upload-artifact
             with:
-              name: env-info.json
+              name: ubsengine-env-info.json
               path: env_install/env-info.json
               overwrite: true
 
@@ -384,7 +384,7 @@ stages:
             if: ${{ always() }}
             uses: upload-artifact
             with:
-              name: env-info.json
+              name: ubsmem-env-info.json
               path: env_install/env-info.json
               overwrite: true
 
@@ -456,7 +456,7 @@ stages:
             if: ${{ always() }}
             uses: upload-artifact
             with:
-              name: env-info.json
+              name: ubscomm-env-info.json
               path: env_install/env-info.json
               overwrite: true
 
@@ -525,7 +525,7 @@ stages:
             if: ${{ always() }}
             uses: upload-artifact
             with:
-              name: env-info.json
+              name: ubsvirt-env-info.json
               path: env_install/env-info.json
               overwrite: true
 
@@ -616,7 +616,7 @@ stages:
             if: ${{ always() }}
             uses: upload-artifact
             with:
-              name: env-info.json
+              name: virt_container-env-info.json
               path: env_install/env-info.json
               overwrite: true
 
@@ -680,7 +680,7 @@ stages:
             if: ${{ always() }}
             uses: upload-artifact
             with:
-              name: env-info.json
+              name: ubturbo_smap-env-info.json
               path: env_install/env-info.json
               overwrite: true
 
@@ -754,7 +754,7 @@ stages:
             if: ${{ always() }}
             uses: upload-artifact
             with:
-              name: env-info.json
+              name: fragment_smap-env-info.json
               path: env_install/env-info.json
               overwrite: true
 
