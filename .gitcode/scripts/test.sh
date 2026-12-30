@@ -30,7 +30,4 @@ env_id () {
     export ENV_DEPLOY_SECRET_KEY=zhanlu_simulation_c34f7c
     env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "./env_install/env-info.json" 2>/dev/null || true)
     echo $env_id
-    env-deploy release --pool openlibing \
-      --pool-config /tmp/env_deploy_pool_$env_id.yaml \
-      --env $env_id
 }
