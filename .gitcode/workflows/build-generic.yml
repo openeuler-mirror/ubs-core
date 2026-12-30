@@ -121,11 +121,11 @@ jobs:
         uses: obs-upload
         with:
           endpoint: "https://obs.cn-north-4.myhuaweicloud.com"
-          bucket: "ascend-triton-open"
+          bucket: "ubscore"
           access-key: "${{ secrets.OBS_AK }}"
           secret-key: "${{ secrets.OBS_SK }}"
           artifact-path: "${{ inputs.project_name }}/output/*.rpm"
-          object-prefix: "ubscore_openeuler/${{ inputs.run_tag }}/"
+          object-prefix: "${{ inputs.run_tag }}/${{ inputs.project_name }}/"
       
       - name: Upload_artifact_action
         uses: upload-artifact

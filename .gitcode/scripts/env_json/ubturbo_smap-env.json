@@ -1,0 +1,40 @@
+{
+  "hosts": {
+    "1": {
+      "ip": "192.168.41.114",
+      "port": 5200,
+      "username": "root",
+      "password": "Huawei@123",
+      "name": "controller",
+      "nodeId": "Node0",
+      "localIP": "192.168.100.100",
+      "params": {
+        "rack_path": "/usr/local/softbus/ctrlbus",
+        "log_path": "/var/log/scbus",
+        "FILE_SERVER_IP": "192.168.41.129",
+		"ENV_TYPE": "UB_simulation",
+		"execution_environment": "UB_simulation"
+      }
+    },
+    "2": {
+      "ip": "192.168.41.114",
+      "port": 5201,
+      "username": "root",
+      "password": "Huawei@123",
+      "name": "node01",
+      "nodeId": "Node1",
+      "localIP": "192.168.100.101",
+      "params": {
+        "rack_path": "/usr/local/softbus/ctrlbus",
+        "log_path": "/var/log/scbus",
+        "FILE_SERVER_IP": "192.168.41.129",
+        "ENV_TYPE": "UB_simulation",
+        "execution_environment": "UB_simulation"
+      }
+    }
+  },
+  "devices": {},
+  "global": {
+    "testbed_name": "default_testbed"
+  }
+}

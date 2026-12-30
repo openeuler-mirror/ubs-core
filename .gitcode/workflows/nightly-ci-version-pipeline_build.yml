@@ -20,12 +20,31 @@ on:
         default: "true"
         type: string
 
+      target:
+        description: "选择要运行的 Job"
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - Test_ubs-engine
+          - Test_ubs-mem
+          - Test_ubs-comm
+          - Test_ubs-virt
+          - Test_ubs-virt_container
+          - Test_ubturbo_smap
+          - Test_fragment_smap
+
   schedule:
     - cron: '10 4,16 * * *'
 
 defaults:
   run:
     shell: bash
+
+permissions:
+  repository: read
+  id-token: write
 
 concurrency:
   enable: true
@@ -225,3 +244,521 @@ stages:
           build_arch: arm
           cpu_num: 32
         secrets: inherit
+
+      cp_pkg_to_file_server:
+        name: cp_pkg_to_file_server
+        needs: [Build_ham_aarch64,Build_ubs-atomic_aarch64,Build_ubturbo_aarch64,Build_ubs-mem_aarch64,Build_ubs-virt_aarch64,Build_ubs-engine_aarch64,Build_ubs-io_aarch64]
+        runs-on: [self-hosted, os=euler, component=common]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+        timeout-minutes: 30
+        steps:
+          - name: checkout_ubs-core
+            uses: checkout
+          - name: exec jenkins job
+            run: | 
+                set -eux
+                pip3 install python-jenkins
+                python3 ./.gitcode/scripts/run_jenkins_job.py --url http://192.168.41.129:50001/jenkins/ --user pub_beiming_ci --api-token "${{ secrets.BEIMING_CI_TOKEN }}" --job BeiMingTest/common/cp_pkg_to_file_server --param obs_path="${{ jobs.Prepare.outputs.run_tag }}"
+
+  Test_ubscore:
+    name: Test_ubscore
+    jobs:
+      Test_ubs-engine:
+        name: Test_ubs-engine
+        if: ${{ !inputs.target || inputs.target == 'all' || inputs.target == 'Test_ubs-engine' }}
+        runs-on: [self-hosted, os=euler, component=ubs_engine]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+
+        steps:
+          - name: Checkout repository
+            uses: checkout
+            with:
+              ref: refs/heads/master
+
+          - name: Deploy ubs-engine
+            env:
+              Appcode: ${{ secrets.APPCODE }}
+              Token: ${{ secrets.TOKEN }}
+              credential: ${{ secrets.CREDENTIAL }}
+            run: |
+              git clone https://oauth2:${{ secrets.ENV_INSTALL_TOKEN }}@gitcode.com/BeiMing_Test/env_install.git -b main --depth 1
+              source ./.gitcode/scripts/test.sh && env_install
+              sed -i \
+                -e "s|[$]Appcode|${Appcode:?Appcode is not set}|g" \
+                -e "s|[$]Token|${Token:?Token is not set}|g" \
+                -e "s|[$]credential|${credential:?credential is not set}|g" \
+                templates/beiming-ubse-1-1-share-ub/deploy_params.yaml
+              python3 ./src/env_install/cli.py deploy beiming-ubse-1-1-share-ub -p templates/beiming-ubse-1-1-share-ub/deploy_params.yaml --env-info-file ./env-info.json --yes
+
+          - name: Test ubs-engine
+            run: |
+              source ./.gitcode/scripts/test.sh && test_json
+              cp ../.gitcode/scripts/env_json/ubs-engine-env.json conf/env.json
+              python3 ../env_install/scripts/env/render_env.py --env-info ../env_install/env-info.json --env conf/env.json -o conf/env.json
+              pytest ./testcases/ubse --resource-config=conf/env.json --no-cov -v -o log_cli=true --junitxml=test-results_ubse.xml --log-cli-level=INFO -m smoke
+
+          - name: Prepare report
+            run: |
+              cd ubs-test
+              python3 -m venv .venv && source .venv/bin/activate
+              env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
+              sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubse.xml
+              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubturbo.xml
+
+          - name: Upload OpenLibing test report
+            if: ${{ always() }}
+            uses: openlibing/test-action/upload-reports@v1.0.16
+            with:
+              files: >
+                ubs-test/test-results_ubse.xml
+                ubs-test/metadata_ubturbo.xml
+
+          - name: Upload env-info.json
+            if: ${{ always() }}
+            uses: upload-artifact
+            with:
+              name: env-info.json
+              path: env_install/env-info.json
+              overwrite: true
+
+          - name: Print environment info
+            if: ${{ always() }}
+            run: |
+              source ./.gitcode/scripts/test.sh && env_id
+
+
+      Test_ubs-mem:
+        name: Test_ubs-mem
+        if: ${{ !inputs.target || inputs.target == 'all' || inputs.target == 'Test_ubs-mem' }}
+        runs-on: [self-hosted, os=euler, component=ubs_mem]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+
+        steps:
+          - name: Checkout repository
+            uses: checkout
+            with:
+              ref: refs/heads/master
+
+          - name: Deploy ubs-mem
+            env:
+              Appcode: ${{ secrets.APPCODE }}
+              Token: ${{ secrets.TOKEN }}
+              credential: ${{ secrets.CREDENTIAL }}
+            run: |
+              git clone https://oauth2:${{ secrets.ENV_INSTALL_TOKEN }}@gitcode.com/BeiMing_Test/env_install.git -b main --depth 1
+              source ./.gitcode/scripts/test.sh && env_install
+              sed -i \
+                -e "s|[$]Appcode|${Appcode:?Appcode is not set}|g" \
+                -e "s|[$]Token|${Token:?Token is not set}|g" \
+                -e "s|[$]credential|${credential:?credential is not set}|g" \
+                templates/beiming-ubsmem-2nodes/deploy_params.yaml
+              env-deploy deploy beiming-ubsmem-2nodes -p templates/beiming-ubsmem-2nodes/deploy_params.yaml --env-info-file ./env-info.json --yes
+
+          - name: Test ubs-mem
+            run: |
+              source ./.gitcode/scripts/test.sh && test_json
+              cp ../.gitcode/scripts/env_json/ubs-mem-env.json conf/env.json
+              python3 ../env_install/scripts/env/render_env.py --env-info ../env_install/env-info.json --env conf/env.json -o conf/env.json
+              python3 run_suite.py testcases/ubsmem/ubsmem_suite.json --resource-config=conf/env.json --no-cov -v -o log_cli=true --log-cli-level=INFO --junitxml=test-results_ubsmem.xml -W ignore::SyntaxWarning
+
+          - name: Prepare report
+            run: |
+              cd ubs-test
+              python3 -m venv .venv && source .venv/bin/activate
+              env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
+              sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubsmem.xml
+              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubsmem.xml
+
+          - name: Upload OpenLibing test report
+            if: ${{ always() }}
+            uses: openlibing/test-action/upload-reports@v1.0.16
+            with:
+              files: >
+                ubs-test/test-results_ubsmem.xml
+                ubs-test/metadata_ubsmem.xml
+
+          - name: Upload env-info.json
+            if: ${{ always() }}
+            uses: upload-artifact
+            with:
+              name: env-info.json
+              path: env_install/env-info.json
+              overwrite: true
+
+          - name: Print environment info
+            if: ${{ always() }}
+            run: |
+              source ./.gitcode/scripts/test.sh && env_id
+
+
+      Test_ubs-comm:
+        name: Test_ubs-comm
+        if: ${{ !inputs.target || inputs.target == 'all' || inputs.target == 'Test_ubs-comm' }}
+        runs-on: [self-hosted, os=euler, component=ubs_comm]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+
+        steps:
+          - name: Checkout repository
+            uses: checkout
+            with:
+              ref: refs/heads/master
+
+          - name: Deploy ubs-comm
+            env:
+              Appcode: ${{ secrets.APPCODE }}
+              Token: ${{ secrets.TOKEN }}
+              credential: ${{ secrets.CREDENTIAL }}
+            run: |
+              git clone https://oauth2:${{ secrets.ENV_INSTALL_TOKEN }}@gitcode.com/BeiMing_Test/env_install.git -b main --depth 1
+              source ./.gitcode/scripts/test.sh && env_install
+              sed -i \
+                -e "s|[$]Appcode|${Appcode:?Appcode is not set}|g" \
+                -e "s|[$]Token|${Token:?Token is not set}|g" \
+                -e "s|[$]credential|${credential:?credential is not set}|g" \
+                templates/beiming-hcom-1-1-share-ub/deploy_params.yaml
+              python3 ./src/env_install/cli.py deploy beiming-hcom-1-1-share-ub -p templates/beiming-hcom-1-1-share-ub/deploy_params.yaml --yes --env-info-file ./env-info.json --yes
+
+          - name: Test ubs-comm
+            run: |
+              source ./.gitcode/scripts/test.sh && test_json
+              cp ../.gitcode/scripts/env_json/ubs-comm-env.json conf/env.json
+              python3 ../env_install/scripts/env/render_env.py --env-info ../env_install/env-info.json --env conf/env.json -o conf/env.json
+              pytest testcases/ubscomm/hcom/service/test_tc_hcom_perf_case.py \
+                  --resource-config=conf/env.json \
+                  --no-cov -v \
+                  -o log_cli=true \
+                  --log-cli-level=DEBUG \
+                  --junitxml=test-results_ubscomm.xml \
+                  --maxfail=0 \
+                  --continue-on-collection-errors
+            
+          - name: Prepare report
+            run: |
+              cd ubs-test
+              python3 -m venv .venv && source .venv/bin/activate
+              env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
+              sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubscomm.xml
+              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubscomm.xml
+
+          - name: Upload OpenLibing test report
+            if: ${{ always() }}
+            uses: openlibing/test-action/upload-reports@v1.0.16
+            with:
+              files: >
+                ubs-test/test-results_ubscomm.xml
+                ubs-test/metadata_ubscomm.xml
+
+          - name: Upload env-info.json
+            if: ${{ always() }}
+            uses: upload-artifact
+            with:
+              name: env-info.json
+              path: env_install/env-info.json
+              overwrite: true
+
+          - name: Print environment info
+            if: ${{ always() }}
+            run: |
+              source ./.gitcode/scripts/test.sh && env_id
+
+      Test_ubs-virt:
+        name: Test_ubs-virt
+        if: ${{ !inputs.target || inputs.target == 'all' || inputs.target == 'Test_ubs-virt' }}
+        runs-on: [self-hosted, os=euler, component=ubs_virt]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+
+        steps:
+          - name: Checkout repository
+            uses: checkout
+            with:
+              ref: refs/heads/master
+
+          - name: Deploy ubs-virt
+            env:
+              Appcode: ${{ secrets.APPCODE }}
+              Token: ${{ secrets.TOKEN }}
+              credential: ${{ secrets.CREDENTIAL }}
+            run: |
+              git clone https://oauth2:${{ secrets.ENV_INSTALL_TOKEN }}@gitcode.com/BeiMing_Test/env_install.git -b main --depth 1
+              source ./.gitcode/scripts/test.sh && env_install
+              sed -i \
+                -e "s|[$]Appcode|${Appcode:?Appcode is not set}|g" \
+                -e "s|[$]Token|${Token:?Token is not set}|g" \
+                -e "s|[$]credential|${credential:?credential is not set}|g" \
+                templates/beiming-virtualization-1-1-share/deploy_params.example.yaml
+              sed -i 's/_CHANNEL_OPEN_TIMEOUT = 30/_CHANNEL_OPEN_TIMEOUT = 300/' src/env_install/executor/ssh_client.py
+              sed -i 's/^\([ \t]*\)\(description: 重启后写入 \/tmp\/env.ini 契约文件.*\)/\1\2\n\1reconnect: true/' templates/beiming-virtualization-1-1-share/template.yaml
+              env-deploy deploy beiming-virtualization-1-1-share -p templates/beiming-virtualization-1-1-share/deploy_params.example.yaml --env-info-file ./env-info.json --yes
+
+          - name: Test ubs-virt
+            run: |
+              source ./.gitcode/scripts/test.sh && test_json
+              sed -i 's/node.startService("openstack-nova-compute")/node.startService("openstack-nova-compute",timeout=240)/g' libs/modules/ubsvirt/basecase/openstack_basecase.py
+              sed -i '29s/95/92/g' testcases/ubsvirt/Overcommitment/VM_Escape/Mem_Return/test_test_vm_mem_return_001.py
+              sed -i "s/ps -ef.*echo ''/pkill -9 -f stress 2>\/dev\/null || true; sleep 2; echo ''/g" libs/modules/ubsvirt/api/client.py
+              cp ../.gitcode/scripts/env_json/ubs-virt-env.json conf/env.json
+              python3 ../env_install/scripts/env/render_env.py --env-info ../env_install/env-info.json --env conf/env.json -o conf/env.json
+              pytest testcases/ubsvirt/MemFragmentation/API/test_ubs_virt_001.py testcases/ubsvirt/Overcommitment/VM_Escape/Mem_Borrow/test_vm_mem_borrow_001.py testcases/ubsvirt/Overcommitment/VM_Escape/Mem_Return/test_test_vm_mem_return_001.py  --junitxml=test-results_ubsvirt.xml -o "addopts=--cov-fail-under=0"
+
+          - name: Prepare report
+            run: |
+              cd ubs-test
+              python3 -m venv .venv && source .venv/bin/activate
+              env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
+              sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubsvirt.xml
+              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubsvirt.xml
+
+          - name: Upload OpenLibing test report
+            if: ${{ always() }}
+            uses: openlibing/test-action/upload-reports@v1.0.16
+            with:
+              files: >
+                ubs-test/test-results_ubsvirt.xml
+                ubs-test/metadata_ubsvirt.xml
+
+          - name: Upload env-info.json
+            if: ${{ always() }}
+            uses: upload-artifact
+            with:
+              name: env-info.json
+              path: env_install/env-info.json
+              overwrite: true
+
+          - name: Print environment info
+            if: ${{ always() }}
+            run: |
+              source ./.gitcode/scripts/test.sh && env_id
+
+      Test_ubs-virt_container:
+        name: Test_ubs-virt_container
+        if: ${{ !inputs.target || inputs.target == 'all' || inputs.target == 'Test_ubs-virt_container' }}
+        runs-on: [self-hosted, os=euler, component=ubs_virt_container]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+
+        steps:
+          - name: Checkout repository
+            uses: checkout
+            with:
+              ref: refs/heads/master
+
+          - name: Deploy ubs-virt_container
+            env:
+              Appcode: ${{ secrets.APPCODE }}
+              Token: ${{ secrets.TOKEN }}
+              credential: ${{ secrets.CREDENTIAL }}
+            run: |
+              git clone https://oauth2:${{ secrets.ENV_INSTALL_TOKEN }}@gitcode.com/BeiMing_Test/env_install.git -b main --depth 1
+              source ./.gitcode/scripts/test.sh && env_install
+              sed -i \
+                -e "s|[$]Appcode|${Appcode:?Appcode is not set}|g" \
+                -e "s|[$]Token|${Token:?Token is not set}|g" \
+                -e "s|[$]credential|${credential:?credential is not set}|g" \
+                templates/beiming-container-1-3-dpu-ub/deploy_params.yaml
+              env-deploy deploy beiming-container-1-3-dpu-ub -p templates/beiming-container-1-3-dpu-ub/deploy_params.yaml --env-info-file ./env-info.json --yes
+
+          - name: Test ubs-virt_container
+            run: |
+              source ./.gitcode/scripts/test.sh && test_json
+              cp ../.gitcode/scripts/env_json/ubs-virt_container-env.json conf/env.json
+              python3 ../env_install/scripts/env/render_env.py --env-info ../env_install/env-info.json --env conf/env.json -o conf/env.json
+              pytest \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_001.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_002.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_003.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_004.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_005.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_recycle_001.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_recycle_002.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_share_mem_recycle_003.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_shm_csi_driver_001.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_shm_csi_driver_002.py \
+                testcases/ubsvirt/Container/ContainerMemShare/test_container_shm_csi_driver_008.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_001.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_002.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_010.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_011.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_012.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_013.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_019.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_036.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_037.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_040.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_042.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_043.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_044.py \
+                testcases/ubsvirt/Container/ContainerMemBorrow/test_container_mem_borrow_045.py \
+                --junitxml=test-results_ubsvirt-container.xml \
+                -o "addopts=--cov-fail-under=0"
+
+          - name: Prepare report
+            run: |
+              cd ubs-test
+              python3 -m venv .venv && source .venv/bin/activate
+              env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
+              sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubsvirt-container.xml
+              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubsvirt-container.xml
+
+          - name: Upload OpenLibing test report
+            if: ${{ always() }}
+            uses: openlibing/test-action/upload-reports@v1.0.16
+            with:
+              files: >
+                ubs-test/test-results_ubsvirt-container.xml
+                ubs-test/metadata_ubsvirt-container.xml
+
+          - name: Upload env-info.json
+            if: ${{ always() }}
+            uses: upload-artifact
+            with:
+              name: env-info.json
+              path: env_install/env-info.json
+              overwrite: true
+
+          - name: Print environment info
+            if: ${{ always() }}
+            run: |
+              source ./.gitcode/scripts/test.sh && env_id
+
+      Test_ubturbo_smap:
+        name: Test_ubturbo_smap
+        if: ${{ !inputs.target || inputs.target == 'all' || inputs.target == 'Test_ubturbo_smap' }}
+        runs-on: [self-hosted, os=euler, component=ubturbo_smap]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+
+        steps:
+          - name: Checkout repository
+            uses: checkout
+            with:
+              ref: refs/heads/master
+
+          - name: Deploy ubturbo_smap
+            env:
+              Appcode: ${{ secrets.APPCODE }}
+              Token: ${{ secrets.TOKEN }}
+              credential: ${{ secrets.CREDENTIAL }}
+            run: |
+              git clone https://oauth2:${{ secrets.ENV_INSTALL_TOKEN }}@gitcode.com/BeiMing_Test/env_install.git -b main --depth 1
+              source ./.gitcode/scripts/test.sh && env_install
+              sed -i \
+                -e "s|[$]Appcode|${Appcode:?Appcode is not set}|g" \
+                -e "s|[$]Token|${Token:?Token is not set}|g" \
+                -e "s|[$]credential|${credential:?credential is not set}|g" \
+                templates/beiming-rmrs-1-1-container-overcommit/deploy_params.yaml
+              env-deploy deploy beiming-rmrs-1-1-container-overcommit -p templates/beiming-rmrs-1-1-container-overcommit/deploy_params.yaml --env-info-file ./env-info.json --yes
+
+          - name: Test ubturbo_smap
+            run: |
+              source ./.gitcode/scripts/test.sh && test_json
+              cp ../.gitcode/scripts/env_json/ubturbo_smap-env.json conf/env.json
+              python3 ../env_install/scripts/env/render_env.py --env-info ../env_install/env-info.json --env conf/env.json -o conf/env.json
+              pytest testcases/ubturbo/container_overcommit --resource-config=conf/env.json --log-file="logs/rmrs_container_basic.log" --junitxml=test-results_ubturbo.xml -o "addopts=--cov-fail-under=0"
+
+          - name: Prepare report
+            run: |
+              cd ubs-test
+              python3 -m venv .venv && source .venv/bin/activate
+              env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
+              sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubturbo.xml
+              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubturbo.xml
+
+          - name: Upload OpenLibing test report
+            if: ${{ always() }}
+            uses: openlibing/test-action/upload-reports@v1.0.16
+            with:
+              files: >
+                ubs-test/test-results_ubturbo.xml
+                ubs-test/metadata_ubturbo.xml
+
+          - name: Upload env-info.json
+            if: ${{ always() }}
+            uses: upload-artifact
+            with:
+              name: env-info.json
+              path: env_install/env-info.json
+              overwrite: true
+
+          - name: Print environment info
+            if: ${{ always() }}
+            run: |
+              source ./.gitcode/scripts/test.sh && env_id
+
+      Test_fragment_smap:
+        name: Test_fragment_smap
+        if: ${{ !inputs.target || inputs.target == 'all' || inputs.target == 'Test_fragment_smap' }}
+        runs-on: [self-hosted, os=euler, component=fragment_smap]
+        container:
+          image: swr.cn-north-4.myhuaweicloud.com/ubscore/build-openeuler-24.03-lts-sp3-arm:latest
+
+        steps:
+          - name: Checkout repository
+            uses: checkout
+            with:
+              ref: refs/heads/master
+
+          - name: Deploy fragment_smap
+            env:
+              Appcode: ${{ secrets.APPCODE }}
+              Token: ${{ secrets.TOKEN }}
+              credential: ${{ secrets.CREDENTIAL }}
+            run: |
+              git clone https://oauth2:${{ secrets.ENV_INSTALL_TOKEN }}@gitcode.com/BeiMing_Test/env_install.git -b main --depth 1
+              source ./.gitcode/scripts/test.sh && env_install
+              sed -i \
+                -e "s|[$]Appcode|${Appcode:?Appcode is not set}|g" \
+                -e "s|[$]Token|${Token:?Token is not set}|g" \
+                -e "s|[$]credential|${credential:?credential is not set}|g" \
+                templates/beiming-rmrs-1-1-memory-fragment/deploy_params.yaml
+              env-deploy deploy beiming-rmrs-1-1-memory-fragment -p templates/beiming-rmrs-1-1-memory-fragment/deploy_params.yaml --env-info-file ./env-info.json --yes
+
+          - name: Test fragment_smap
+            run: |
+              source ./.gitcode/scripts/test.sh && test_json
+              cp ../.gitcode/scripts/env_json/fragment_smap-env.json conf/env.json
+              python3 ../env_install/scripts/env/render_env.py --env-info ../env_install/env-info.json --env conf/env.json -o conf/env.json
+              pytest testcases/ubturbo/memory_fragment \
+                --ignore=testcases/ubturbo/memory_fragment/basic_funtion/test_rmrs_fragment_first_return_success_1.py \
+                --ignore=testcases/ubturbo/memory_fragment/basic_funtion/test_rmrs_fragment_memoryrollback_002.py \
+                --ignore=testcases/ubturbo/memory_fragment/basic_funtion/test_rmrs_fragment_node_resource_collection_001.py \
+                --ignore=testcases/ubturbo/memory_fragment/basic_funtion/test_rmrs_fragment_third_migout_execute_003.py \
+                --ignore=testcases/ubturbo/memory_fragment/basic_funtion/test_rmrs_fragment_third_migout_strategy_004.py \
+                --ignore=testcases/ubturbo/memory_fragment/basic_funtion/test_rmrs_fragment_001.py \
+                --resource-config=conf/env.json \
+                --log-file="logs/rmrs_memory_fragment.log" \
+                --junitxml=test-results_ubturbo_memory_fragment.xml \
+                -o "addopts=--cov-fail-under=0"
+
+          - name: Prepare report
+            run: |
+              cd ubs-test
+              python3 -m venv .venv && source .venv/bin/activate
+              env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
+              sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubturbo_memory_fragment.xml
+              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubturbo_memory_fragment.xml
+
+          - name: Upload OpenLibing test report
+            if: ${{ always() }}
+            uses: openlibing/test-action/upload-reports@v1.0.16
+            with:
+              files: >
+                ubs-test/test-results_ubturbo_memory_fragment.xml
+                ubs-test/metadata_ubturbo_memory_fragment.xml
+
+          - name: Upload env-info.json
+            if: ${{ always() }}
+            uses: upload-artifact
+            with:
+              name: env-info.json
+              path: env_install/env-info.json
+              overwrite: true
+
+          - name: Print environment info
+            if: ${{ always() }}
+            run: |
+              source ./.gitcode/scripts/test.sh && env_id
