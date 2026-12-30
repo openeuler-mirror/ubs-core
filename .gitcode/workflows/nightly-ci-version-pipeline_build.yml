@@ -300,6 +300,7 @@ stages:
               pytest ./testcases/ubse --resource-config=conf/env.json --no-cov -v -o log_cli=true --junitxml=test-results_ubse.xml --log-cli-level=INFO -m smoke
 
           - name: Prepare report
+            if: ${{ always() }}
             run: |
               cd ubs-test
               python3 -m venv .venv && source .venv/bin/activate
@@ -365,6 +366,7 @@ stages:
               python3 run_suite.py testcases/ubsmem/ubsmem_suite.json --resource-config=conf/env.json --no-cov -v -o log_cli=true --log-cli-level=INFO --junitxml=test-results_ubsmem.xml -W ignore::SyntaxWarning
 
           - name: Prepare report
+            if: ${{ always() }}
             run: |
               cd ubs-test
               python3 -m venv .venv && source .venv/bin/activate
@@ -437,6 +439,7 @@ stages:
                   --continue-on-collection-errors
             
           - name: Prepare report
+            if: ${{ always() }}
             run: |
               cd ubs-test
               python3 -m venv .venv && source .venv/bin/activate
@@ -506,6 +509,7 @@ stages:
               pytest testcases/ubsvirt/MemFragmentation/API/test_ubs_virt_001.py testcases/ubsvirt/Overcommitment/VM_Escape/Mem_Borrow/test_vm_mem_borrow_001.py testcases/ubsvirt/Overcommitment/VM_Escape/Mem_Return/test_test_vm_mem_return_001.py  --junitxml=test-results_ubsvirt.xml -o "addopts=--cov-fail-under=0"
 
           - name: Prepare report
+            if: ${{ always() }}
             run: |
               cd ubs-test
               python3 -m venv .venv && source .venv/bin/activate
@@ -597,6 +601,7 @@ stages:
                 -o "addopts=--cov-fail-under=0"
 
           - name: Prepare report
+            if: ${{ always() }}
             run: |
               cd ubs-test
               python3 -m venv .venv && source .venv/bin/activate
@@ -661,6 +666,7 @@ stages:
               pytest testcases/ubturbo/container_overcommit --resource-config=conf/env.json --log-file="logs/rmrs_container_basic.log" --junitxml=test-results_ubturbo.xml -o "addopts=--cov-fail-under=0"
 
           - name: Prepare report
+            if: ${{ always() }}
             run: |
               cd ubs-test
               python3 -m venv .venv && source .venv/bin/activate
@@ -735,6 +741,7 @@ stages:
                 -o "addopts=--cov-fail-under=0"
 
           - name: Prepare report
+            if: ${{ always() }}
             run: |
               cd ubs-test
               python3 -m venv .venv && source .venv/bin/activate
