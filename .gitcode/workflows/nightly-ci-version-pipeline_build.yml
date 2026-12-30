@@ -305,7 +305,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubse.xml
-              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubturbo.xml
+              pytest testcases/ubse --collect-only --no-cov --metadata-output=metadata_ubse.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
@@ -313,7 +313,7 @@ stages:
             with:
               files: >
                 ubs-test/test-results_ubse.xml
-                ubs-test/metadata_ubturbo.xml
+                ubs-test/metadata_ubse.xml
 
           - name: Upload env-info.json
             if: ${{ always() }}
@@ -370,7 +370,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubsmem.xml
-              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubsmem.xml
+              pytest testcases/ubsmem --collect-only --no-cov --metadata-output=metadata_ubsmem.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
@@ -442,7 +442,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubscomm.xml
-              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubscomm.xml
+              pytest testcases/ubscomm --collect-only --no-cov --metadata-output=metadata_ubscomm.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
@@ -511,7 +511,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubsvirt.xml
-              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubsvirt.xml
+              pytest testcases/ubsvirt --collect-only --no-cov --metadata-output=metadata_ubsvirt.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
@@ -602,7 +602,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubsvirt-container.xml
-              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubsvirt-container.xml
+              pytest testcases/ubsvirt/Container/ContainerMemShare/ --collect-only --no-cov --metadata-output=metadata_ubsvirt-container.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
@@ -666,7 +666,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubturbo.xml
-              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubturbo.xml
+              pytest testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubturbo.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
@@ -740,7 +740,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubturbo_memory_fragment.xml
-              pytest ./testcases/ubturbo/container_overcommit --collect-only --no-cov --metadata-output=metadata_ubturbo_memory_fragment.xml
+              testcases/ubturbo/memory_fragment --collect-only --no-cov --metadata-output=metadata_ubturbo_memory_fragment.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
