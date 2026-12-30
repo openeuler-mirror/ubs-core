@@ -747,7 +747,7 @@ stages:
               python3 -m venv .venv && source .venv/bin/activate
               env_id=$(grep -oP '"env_id"\s*:\s*"\K[^"]+' "../env_install/env-info.json" 2>/dev/null || true)
               sed -i "/<testcase /s#/>\$#>\n  <simulation task_id=\"${env_id}\"/>\n</testcase>#" ./test-results_ubturbo_memory_fragment.xml
-              testcases/ubturbo/memory_fragment --collect-only --no-cov --metadata-output=metadata_ubturbo_memory_fragment.xml
+              pytest testcases/ubturbo/memory_fragment --collect-only --no-cov --metadata-output=metadata_ubturbo_memory_fragment.xml
 
           - name: Upload OpenLibing test report
             if: ${{ always() }}
