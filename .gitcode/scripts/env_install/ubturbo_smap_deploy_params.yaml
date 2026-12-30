@@ -1,0 +1,41 @@
+environment_name: beiming-ubse-test
+pool:
+ backend: openlibing                            # 池后端名称
+ auth_headers:                                  # 认证请求头 (追加到 HTTP 请求)
+   X-Apig-Appcode: $Appcode
+   X-Openlibing-Internal-Token: $Token
+ pool_name: test-pool                           # 池名称
+ scene: database                          # 场景类型
+ server_ip: "192.168.41.114"
+ numa_cpu: "2,8"                                # NUMA CPU 配置
+ qcow_name: "qcow_0805"                         # 仿真镜像
+ engine_name: "matrixServer_engine_1207"
+ poll_interval: 10                              # 状态轮询间隔 (秒)
+ poll_timeout: 3000                             # 分配超时 (秒)
+ credential_key: $credential
+
+variables:
+  # 核心路径
+  INSTALL_BASE: /opt/install
+
+  # BeiMing 版本
+  CMC_VERSION: ""
+
+  # 部署模式
+  scene: rmrs-container            # 非virtualization值，无实际作用
+  vm_mode: kvm                     # 仿真运行模式，用于重启仿真
+  install_type: ub                 # 安装类型: HCCS / ub
+  MIGRATE_MODE: UB-qemu            # 热迁移模式: HAM / HCOM / UB-qemu
+  pmd_mapping: 25%                 #每个numa节点中2M大页的可借用比例
+  business_nic: enp0s2             # 业务网卡
+  subsystem: scbus                 # 子系统
+  param_page_size: '0'             # smap和obmm使用小页的大小，0为4K，1为2M
+  LCNE_TOPO: 4N8P                  # LCNE 拓扑: 1N2P / 2N4P / 4N8P / 8N16P
+
+  # 镜像与包源 (需根据环境配置)
+  IMAGE_MIRROR: "" # 虚拟机镜像下载地址 (通常为 PXE Server IP)
+  PXE_SERVER: ""                    # PXE 启动服务器 IP
+  PACKAGE_BASE_URL: "http://192.168.41.129:52000/B006"
+
+  simulate_work_dir: "/home/os_qemu/test"
+  container_name: "qemu_ubturbo"

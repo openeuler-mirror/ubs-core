@@ -1,0 +1,26 @@
+{
+  "hosts": {
+    "1": {
+      "ip": "192.168.41.115",
+      "port": 5100,
+      "username": "root",
+      "password": "Huawei@123",
+      "name": "controller",
+      "nodeId": "Node0",
+      "localIP": "192.168.1.100",
+      "params": {}
+    },
+    "2": {
+      "ip": "192.168.41.115",
+      "port": 5101,
+      "username": "root",
+      "password": "Huawei@123",
+      "name": "node",
+      "nodeId": "Node1",
+      "localIP": "192.168.1.101",
+      "params": {}
+    }
+  },
+  "devices": {},
+  "global": { "testbed_name": "default_testbed" }
+}

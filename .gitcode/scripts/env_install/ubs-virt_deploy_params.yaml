@@ -1,0 +1,31 @@
+environment_name: beiming-virt-test
+pool:
+ backend: openlibing                            # 池后端名称
+ auth_headers:                                  # 认证请求头 (追加到 HTTP 请求)
+   X-Apig-Appcode: $Appcode
+   X-Openlibing-Internal-Token: $Token
+ pool_name: test-pool                           # 池名称
+ scene: virtualization                         # 场景类型
+ server_ip: "192.168.41.134"
+ numa_cpu: "2,8"                                # NUMA CPU 配置
+ qcow_name: "qcow_0805"                         # 仿真镜像
+ engine_name: "matrixServer_engine_1207"
+ poll_interval: 10                              # 状态轮询间隔 (秒)
+ poll_timeout: 3000                              # 分配超时 (秒)
+ credential_key: $credential
+
+variables:
+  # 硬件配置
+  param_page_size: 1 # 1为虚机场景
+  CMC_VERSION: ""    #删除CMC_VERSION: ""时，会执行执行失败
+  cinder_part: vdb                  # Cinder LVM 块设备
+  business_nic: enp0s2                # 业务网卡
+  scene: virtualization
+  # 部署模式
+  install_type: ub                 # 安装类型: HCCS / ub
+  MIGRATE_MODE: HAM                # 热迁移模式: HAM / HCOM / UB-qemu
+  VM_MODE: tcg-accel               # QEMU 启动模式: kvm / tcg-accel
+  LCNE_TOPO: 2N4P                  # LCNE 拓扑: 1N2P / 2N4P / 4N8P / 8N16P
+
+  simulate_work_dir: "/home/t00587633/qeme_test"
+  container_name: "qemu_tjh"
